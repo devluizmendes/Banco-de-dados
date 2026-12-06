@@ -1,0 +1,97 @@
+====================================================================
+RESUMO DE COMANDOS SQL - LABORATÓRIO NOTAS FISCAIS (POSTGRESQL)
+====================================================================
+
+--------------------------------------------------------------------
+1. USUÁRIOS E PERMISSÕES (ROLES)
+--------------------------------------------------------------------
+-- Cria novos usuários no banco de dados com senha:
+CREATE USER ana WITH PASSWORD '1212';
+CREATE USER joao WITH PASSWORD '1212';
+
+-- Altera a senha de um usuário já existente:
+ALTER USER joao WITH PASSWORD '1510';
+
+-- Cria um usuário com privilégios máximos (SUPERUSER / administrador):
+CREATE USER luiz WITH SUPERUSER PASSWORD '1010';
+
+-- Lista todos os usuários/perfis (roles) e permissões existentes no PostgreSQL:
+SELECT * FROM pg_roles;
+
+-- Remove um usuário do banco de dados:
+DROP USER ana;
+
+* Observação: No PostgreSQL não existe comando "USE nome_do_banco;" (isso é comum
+  em outros bancos como MySQL). A seleção do banco acontece na conexão/pgAdmin.
+
+
+--------------------------------------------------------------------
+2. VIEW (VISÃO SALVA)
+--------------------------------------------------------------------
+-- Funciona como uma consulta salva com cara de tabela para reaproveitar filtros.
+-- Neste exemplo, cria uma visão apenas com notas fiscais de peso maior que 20000:
+CREATE VIEW peso_acima_de_20000 AS
+SELECT *
+FROM tb_notafiscal
+WHERE peso > 20000;
+
+
+--------------------------------------------------------------------
+3. SUBQUERY (SUBCONSULTA)
+--------------------------------------------------------------------
+-- Uma consulta dentro de outra.
+-- A consulta interna (AVG) calcula a média geral de "valor", e a consulta de fora
+-- retorna apenas as notas fiscais com valor acima dessa média:
+SELECT *
+FROM tb_notafiscal
+WHERE valor > (
+    SELECT AVG(valor)
+    FROM tb_notafiscal
+);
+
+
+--------------------------------------------------------------------
+4. FUNÇÕES DE AGREGAÇÃO (RESUMO DE DADOS)
+--------------------------------------------------------------------
+-- Calculam métricas sobre um grupo de registros (aqui, filtrando cliente_id = 1).
+-- "AS" define o nome/apelido da coluna no resultado:
+--   MAX()   -> maior valor
+--   MIN()   -> menor valor
+--   AVG()   -> média dos valores
+--   SUM()   -> soma total dos valores
+--   COUNT() -> quantidade de registros encontrados
+SELECT
+    MAX(valor) AS Maior,
+    MIN(valor) AS Menor,
+    AVG(valor) AS "Media de valores",
+    SUM(valor) AS "Valor total dos produtos",
+    COUNT(valor) AS "Numero de vendas"
+FROM tb_notafiscal
+WHERE cliente_id = 1;
+
+
+--------------------------------------------------------------------
+5. JOIN, FILTROS, ORDENAÇÃO E PAGINAÇÃO
+--------------------------------------------------------------------
+-- JOIN ... ON: junta dados de duas tabelas relacionadas (nota fiscal e cliente).
+-- LIKE 'MSKU%': busca textos que começam com "MSKU" ("%" = qualquer sequência depois).
+-- BETWEEN 10000 AND 65000: filtra valores entre 10000 e 65000 (inclusive).
+-- < e AND: compara "menor que" e exige que todas as condições sejam verdadeiras.
+-- ORDER BY ... ASC: ordena do menor para o maior (ASC = crescente; DESC = decrescente).
+-- LIMIT 4 OFFSET 10: pula os 10 primeiros registros e mostra os próximos 4.
+SELECT
+    c.id AS cliente_id,
+    c.nome AS cliente_nome,
+    nf.id AS nota_id,
+    nf.numero,
+    nf.valor,
+    nf.peso,
+    nf.conteiner
+FROM tb_notafiscal nf
+JOIN tb_cliente c
+    ON nf.cliente_id = c.id
+WHERE nf.conteiner LIKE 'MSKU%'
+  AND nf.valor BETWEEN 10000 AND 65000
+  AND nf.peso < 20000
+ORDER BY nf.peso ASC
+LIMIT 4 OFFSET 10;
